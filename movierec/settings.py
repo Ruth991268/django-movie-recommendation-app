@@ -14,7 +14,7 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Secret key
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'fallback-secret-key')
+SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
 # Debug mode (True for local, False for production)
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
@@ -123,4 +123,4 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'movies-list-html'
 
 # Optional API keys
-OMDB_API_KEY = os.getenv('OMDB_API_KEY')
+OMDB_API_KEY = os.getenv('OMDB_API_KEY', '')

@@ -1,0 +1,2 @@
+<div aria-hidden="true" class="art {{ movie.art|default:'orbit' }}">
+{% if movie.Poster and movie.Poster != 'N/A' %}<img src="{{ movie.Poster }}" alt="" loading="lazy">{% else %}<i></i><b>{{ movie.Title }}</b>{% endif %}</div>

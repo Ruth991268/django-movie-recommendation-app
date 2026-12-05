@@ -1,80 +1,12 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Movie Recommendations</title>
-<style>
-body { font-family: Arial, sans-serif; background: #111; color: #fff; padding: 20px;}
-h1 { text-align: center; margin-bottom: 20px;}
-form { display: flex; justify-content: center; margin-bottom: 20px; }
-input[type=text] { padding: 8px; width: 300px; border-radius: 5px; border: none; }
-button { padding: 8px 12px; margin-left: 10px; border: none; border-radius: 5px; background: #f39c12; color: #fff; cursor: pointer; }
-.movies { display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; }
-.movie-card { width: 180px; background: #222; padding: 10px; border-radius: 8px; text-align: center; transition: transform 0.2s;}
-.movie-card:hover { transform: scale(1.05); }
-.movie-card img { width: 100%; border-radius: 5px; margin-bottom: 5px; }
-.movie-card h3 { font-size: 16px; margin: 5px 0; }
-.movie-card p { font-size: 14px; color: #ccc; }
-.load-more { display: block; margin: 20px auto; padding: 10px 20px; background: #f39c12; color: #fff; border: none; border-radius: 5px; cursor: pointer; }
-.review-info { font-size: 12px; color: #aaa; margin-top: 5px; }
-.review-info .star { color: #f39c12; }
-.user-reviewed-badge { background: #2ecc71; color: #fff; font-size: 10px; padding: 2px 5px; border-radius: 3px; display: inline-block; margin-top: 4px; }
-.genre-tabs { text-align:center; margin-bottom:20px; }
-.genre-tabs a { display:inline-block; margin:5px; padding:8px 12px; background:#f39c12; color:#fff; border-radius:5px; text-decoration:none; }
-.genre-tabs a.active { background:#e67e22; }
-</style>
-</head>
-<body>
-<h1>Movie Recommendations</h1>
-
-<form method="get">
-    <input type="text" name="q" placeholder="Search movies..." value="{{ request.GET.q }}">
-    <button type="submit">Search</button>
-    <button type="submit" name="top_rated" value="1">Top Rated</button>
-    <a href="{% url 'create-review' %}" style="padding: 8px 12px; margin-left: 10px; border: none; border-radius: 5px; background: #2ecc71; color: #fff; cursor: pointer; text-decoration: none; font-size: 14px; vertical-align: middle;">Create your own review</a>
-</form>
-
-<div class="genre-tabs">
-    {% for genre in genres %}
-        <a href="?genre={{ genre }}" class="{% if current_genre == genre %}active{% endif %}">{{ genre }}</a>
-    {% endfor %}
-</div>
-
-<div class="movies">
-    {% for movie in movies %}
-    <div class="movie-card">
-        <a href="{% url 'movies-detail-html' movie.imdbID %}">
-            <img src="{{ movie.Poster }}" alt="{{ movie.Title }}">
-            <h3>{{ movie.Title }}</h3>
-        </a>
-        <p>{{ movie.Year }}</p>
-        <div class="review-info">
-            {% if movie.review_count > 0 %}
-                <span class="star">★</span> {{ movie.average_rating }}/5 ({{ movie.review_count }} review{{ movie.review_count|pluralize }})
-            {% else %}
-                <span>No reviews yet</span>
-            {% endif %}
-        </div>
-        {% if movie.user_has_reviewed %}<span class="user-reviewed-badge">You reviewed</span>{% endif %}
-    </div>
-    {% empty %}
-    <p>No movies found.</p>
-    {% endfor %}
-</div>
-
-<form method="get">
-    {% if current_genre %}
-        <input type="hidden" name="genre" value="{{ current_genre }}">
-    {% endif %}
-    {% if request.GET.q %}
-        <input type="hidden" name="q" value="{{ request.GET.q }}">
-    {% endif %}
-    {% if request.GET.top_rated %}
-        <input type="hidden" name="top_rated" value="1">
-    {% endif %}
-    <input type="hidden" name="page" value="{{ current_page|add:1 }}">
-    <button class="load-more" type="submit">Load More Movies</button>
-</form>
-
-</body>
-</html>
+{% extends "movies/base.html" %}{% block content %}
+{% if not query and not genre and not top %}
+<section class="feature"><div class="feature-copy"><p class="overline">Featured film · {{ featured.Year }}</p><h1>{{ featured.Title }}</h1>
+<p>{{ featured.Plot }}</p><a class="cta" href="{% url 'movies-detail-html' featured.imdbID %}">Explore film <span aria-hidden="true">↗</span></a></div>
+<div class="landscape" aria-hidden="true"><i></i></div></section>{% endif %}
+<section aria-labelledby="collection"><div class="toolbar"><h2 id="collection">{% if query %}Search results{% elif genre %}{{ genre }} films{% elif top %}Audience favorites{% else %}The house collection{% endif %}</h2>
+<form class="search" action="{% url 'home' %}"><input aria-label="Search film titles" type="search" name="q" placeholder="Search films…" value="{{ query }}"><button>Search</button></form></div>
+<div class="filters"><a {% if not genre and not query and not top %}aria-current="page"{% endif %} href="{% url 'home' %}">All films</a>{% for item in genres %}<a {% if genre == item %}aria-current="page"{% endif %} href="?genre={{ item|urlencode }}">{{ item }}</a>{% endfor %}<a {% if top %}aria-current="page"{% endif %} href="?top_rated=1">Top rated</a></div>
+{% if notice %}<p>{{ notice }}</p>{% endif %}
+<div class="grid">{% for movie in movies %}<a class="card" href="{% url 'movies-detail-html' movie.imdbID %}">{% include "movies/art.html" %}<h3>{{ movie.Title }}</h3><small>{{ movie.Year }}{% if movie.Genre %} · {{ movie.Genre }}{% endif %}{% if movie.score %} · {{ movie.score|floatformat:1 }}/10{% endif %}</small></a>
+{% empty %}<p>{% if top %}Rate a film to start the audience ranking.{% else %}No films found. Try another title.{% endif %}</p>{% endfor %}</div></section>
+{% endblock %}
