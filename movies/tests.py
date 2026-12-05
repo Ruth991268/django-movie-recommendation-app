@@ -55,3 +55,13 @@ class CinemaTests(TestCase):
         request = SimpleNamespace(method="PATCH", user=SimpleNamespace(id=2))
         self.assertFalse(ReviewOwnerOrReadOnly().has_object_permission(
             request, None, SimpleNamespace(user_id=1)))
+
+    def test_watchable_films(self):
+        from .catalog import FULL_FILMS
+        home = self.client.get("/")
+        for film_id, video in FULL_FILMS.items():
+            url = reverse("movies-detail-html", args=[film_id])
+            self.assertContains(home, url + "#watch")
+            self.assertContains(self.client.get(url), "youtube-nocookie.com/embed/" + video)
+        discovery_only = self.client.get(reverse("movies-detail-html", args=["tt2543164"]))
+        self.assertNotContains(discovery_only, "youtube-nocookie.com/embed/")

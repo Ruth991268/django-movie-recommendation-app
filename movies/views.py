@@ -5,7 +5,7 @@ from django.db.models import Avg
 from django.shortcuts import redirect, render
 
 from reviews.models import Movie, Review
-from .catalog import CATALOG, GENRES, recommend
+from .catalog import CATALOG, FULL_FILMS, GENRES, recommend
 from .models import FavoriteMovie
 
 
@@ -45,6 +45,7 @@ def movie_list_html(request):
     return render(request, "movies/movie_list.html", {
         "movies": films, "genres": GENRES, "genre": genre, "query": query,
         "top": top, "notice": notice, "featured": CATALOG["tt2543164"],
+        "watchable": [CATALOG[film_id] for film_id in FULL_FILMS],
     })
 
 
@@ -82,14 +83,14 @@ def movie_detail_html(request, movie_id):
         
         # Re-render page with error if submission fails
         reviews = Review.objects.filter(movie=movie).order_by('-created_at')
-        context = {'movie': movie_data, 'reviews': reviews, 'error_message': error_message}
+        context = {'movie': movie_data, 'reviews': reviews, 'error_message': error_message, 'video_id': FULL_FILMS.get(movie_id)}
         return render(request, 'movies/movie_detail.html', context)
 
     reviews = Review.objects.filter(movie=movie).order_by('-created_at')
     saved = request.user.is_authenticated and FavoriteMovie.objects.filter(
         user=request.user, movie_id=movie_id).exists()
     return render(request, "movies/movie_detail.html", {
-        "movie": movie_data, "reviews": reviews, "saved": saved,
+        "movie": movie_data, "reviews": reviews, "saved": saved, "video_id": FULL_FILMS.get(movie_id),
         "match": recommend(movie_data) if movie_id in CATALOG else None,
     })
 

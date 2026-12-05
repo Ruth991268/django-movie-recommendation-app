@@ -2,9 +2,13 @@
 
 A Django film guide with a curated collection, favorites, audience reviews and explainable recommendations. Start at the homepage, open **Arrival** and follow **Watch next**. Sign in and save a title to get a suggestion from your favorites.
 
+## Watch full films
+
+Choose **Watch full films** on the homepage to play Big Buck Bunny or Sintel inside the app. Both use official Blender channel embeds with fullscreen controls and a direct YouTube fallback. Playback needs internet access but no API key.
+
 ## How recommendations work
 
-The eight-film collection includes editorial genre tags. For a selected film the app counts shared tags and recommends the closest match, breaking ties by collection order. Favorites start with the most recently saved eligible film and exclude movies already saved. Audience rankings use average user review scores. Optional OMDb search extends the catalog beyond the collection.
+The ten-film collection includes editorial genre tags. For a selected film the app counts shared tags and recommends the closest match, breaking ties by collection order. Favorites start with the most recently saved eligible film and exclude movies already saved. Audience rankings use average user review scores. Optional OMDb search extends the catalog beyond the collection.
 
 ## Run locally on Windows
 

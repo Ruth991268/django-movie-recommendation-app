@@ -9,6 +9,8 @@ FILMS = [
     ("tt0118694", "In the Mood for Love", 2000, "Wong Kar-wai", "Romance, Drama", "Two neighbors in Hong Kong grow close through chance meetings and a shared suspicion.", "lantern"),
     ("tt0092067", "Castle in the Sky", 1986, "Hayao Miyazaki", "Animation, Adventure", "Two children follow a crystal pendant toward a lost city above the clouds.", "eclipse"),
     ("tt0120382", "The Truman Show", 1998, "Peter Weir", "Comedy, Drama", "A small-town insurance salesman begins to question the coincidences that shape his life.", "hotel"),
+    ("tt1254207", "Big Buck Bunny", 2008, "Sacha Goedegebure", "Animation, Comedy", "A gentle rabbit devises a plan to outwit three woodland bullies.", "lantern"),
+    ("tt1727587", "Sintel", 2010, "Colin Levy", "Animation, Fantasy", "A young traveler searches for a dragon she once rescued.", "eclipse"),
 ]
 
 CATALOG = {
@@ -16,6 +18,8 @@ CATALOG = {
                   Genre=genres, Plot=plot, art=art)
     for imdb_id, title, year, director, genres, plot, art in FILMS
 }
+# Full films published for embedding by the official Blender channel.
+FULL_FILMS = {"tt1254207": "aqz-KE-bpKQ", "tt1727587": "eRsGyueVLvQ"}
 GENRES = sorted({genre for film in CATALOG.values() for genre in film["Genre"].split(", ")})
 
 

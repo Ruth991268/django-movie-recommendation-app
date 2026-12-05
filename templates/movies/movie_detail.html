@@ -3,6 +3,12 @@
 <section class="detail">{% include "movies/art.html" %}<div><p class="overline">{{ movie.Year }} · {{ movie.Genre }}</p><h1>{{ movie.Title }}</h1><p>Directed by {{ movie.Director }}</p><p>{{ movie.Plot }}</p>
 {% if movie.imdbRating and movie.imdbRating != 'N/A' %}<p>IMDb rating {{ movie.imdbRating }}/10</p>{% endif %}
 {% if user.is_authenticated %}<form action="{% url 'toggle-favorite' %}" method="post">{% csrf_token %}<input type="hidden" name="movie_id" value="{{ movie.imdbID }}"><input type="hidden" name="movie_title" value="{{ movie.Title }}"><input type="hidden" name="poster_url" value="{{ movie.Poster }}"><button>{% if saved %}Remove from favorites{% else %}Save to favorites{% endif %}</button></form>{% else %}<a class="cta" href="{% url 'login' %}">Sign in to save</a>{% endif %}</div></section>
+{% if video_id %}
+<section id="watch" aria-labelledby="watch-heading"><h2 id="watch-heading">Watch {{ movie.Title }}</h2>
+<iframe class="film-player" title="Full film: {{ movie.Title }}" src="https://www.youtube-nocookie.com/embed/{{ video_id }}"
+    loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+<p>Full film from the Blender Foundation. <a href="https://www.youtube.com/watch?v={{ video_id }}">Watch on Blender’s YouTube channel</a></p></section>
+{% endif %}
 {% if match %}<aside><p class="overline">Watch next</p><h2><a href="{% url 'movies-detail-html' match.film.imdbID %}">{{ match.film.Title }} ↗</a></h2><p>If you liked {{ movie.Title }}, these films share {{ match.reason|lower }}.</p></aside>{% endif %}
 <section><h2>Audience reviews</h2>{% for review in reviews %}<article><strong>{{ review.user.username }} · {{ review.rating }}/10</strong><p>{{ review.content }}</p></article>{% empty %}<p>Be the first to review this film.</p>{% endfor %}
 {% if user.is_authenticated %}<form method="post" class="stack">{% csrf_token %}{{ error_message }}<label>Your rating (1–10)<input type="number" name="rating" min="1" max="10" required></label><label>Your review<textarea name="content" required></textarea></label><button>Publish review</button></form>{% else %}<a href="{% url 'login' %}">Sign in to write a review</a>{% endif %}</section>
