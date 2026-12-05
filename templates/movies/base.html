@@ -1,0 +1,9 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Discover{% endblock %} · RJ Cinema</title><link rel="stylesheet" href="{% static 'movies/cinema.css' %}"></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><nav aria-label="Main"><a class="brand" href="{% url 'home' %}">RJ<span> / </span>Cinema</a>
+<div><a href="{% url 'home' %}">Discover</a><a href="{% url 'movie-favorites' %}">Favorites</a>
+{% if user.is_authenticated %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">Sign out</button></form>{% else %}<a href="{% url 'login' %}">Sign in</a>{% endif %}</div></nav></header>
+<main id="main">{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% block content %}{% endblock %}</main>
+</body></html>

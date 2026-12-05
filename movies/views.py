@@ -1,129 +1,59 @@
-import os
-import random
 import requests
-from django.shortcuts import render, redirect
-from dotenv import load_dotenv
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count
-from reviews.models import Review, Movie
-from .models import FavoriteMovie, FavoriteMovie
+from django.db.models import Avg
+from django.shortcuts import redirect, render
 
-load_dotenv()
-OMDB_API_KEY = os.getenv("OMDB_API_KEY")
+from reviews.models import Movie, Review
+from .catalog import CATALOG, GENRES, recommend
+from .models import FavoriteMovie
 
-# Genres for random recommendation
-GENRES = ["Romance", "Comedy", "Action", "Horror", "Animation", "Sci-Fi"]
-
-# Number of movies per genre recommendation
-MOVIES_PER_GENRE = 12
 
 def fetch_from_omdb(params):
-    """Helper function to fetch data from OMDB API with error handling."""
-    base_url = "http://www.omdbapi.com/"
-    params['apikey'] = OMDB_API_KEY
+    if not settings.OMDB_API_KEY:
+        return None
     try:
-        response = requests.get(base_url, params=params, timeout=10)
-        response.raise_for_status()  # Raise an HTTPError for bad responses (4xx or 5xx)
+        response = requests.get("https://www.omdbapi.com/",
+                                params={**params, "apikey": settings.OMDB_API_KEY}, timeout=4)
+        response.raise_for_status()
         return response.json()
-    except (requests.exceptions.RequestException, requests.exceptions.ConnectionError):
-        # Return None or an empty dict if the request fails
+    except (requests.RequestException, ValueError):
         return None
 
+
 def movie_list_html(request):
-    query = request.GET.get("q")
-    top_rated_btn = request.GET.get("top_rated")
-    genre_filter = request.GET.get("genre")
-    try:
-        page = int(request.GET.get("page", 1))
-    except ValueError:
-        page = 1
-
-    movies = []
-
+    query = request.GET.get("q", "").strip()
+    genre = request.GET.get("genre", "")
+    top = bool(request.GET.get("top_rated"))
+    films = list(CATALOG.values())
+    notice = ""
     if query:
-        # Search by user query
-        params = {'s': query, 'page': page}
-        data = fetch_from_omdb(params)
+        films = [film for film in films if query.casefold() in film["Title"].casefold()]
+        data = fetch_from_omdb({"s": query, "type": "movie", "page": request.GET.get("page", 1)})
+        seen = {film["imdbID"] for film in films}
         if data:
-            movies = data.get("Search", [])
-
-    elif top_rated_btn:
-        # Fetch a single page of top-rated movies to reduce API calls
-        params = {'s': 'top rated', 'page': page}
-        data = fetch_from_omdb(params)
-        if data:
-            movies = data.get("Search", [])
-
-    elif genre_filter:
-        # Fetch a single page for the selected genre
-        params = {'s': genre_filter, 'page': page}
-        data = fetch_from_omdb(params)
-        if data:
-            movies = data.get("Search", [])
-
-    else:
-        # Optimized: Fetch one random movie from each genre
-        for genre in GENRES:
-            params = {
-                's': genre,
-                'type': 'movie',
-                'page': random.randint(1, 5) # Search within first 5 pages for variety
-            }
-            data = fetch_from_omdb(params)
-            if data and data.get("Search"):
-                movies.append(random.choice(data["Search"]))
-
-    # Remove duplicates that might arise from random selections
-    unique_movies_dict = {movie['imdbID']: movie for movie in movies}
-    imdb_ids = list(unique_movies_dict.keys())
-
-    # Fetch review statistics for the movies being displayed
-    review_stats = Review.objects.filter(movie__imdb_id__in=imdb_ids).values('movie__imdb_id').annotate(
-        average_rating=Avg('rating'),
-        review_count=Count('id')
-    )
-
-    # Create a dictionary for easy lookup of review stats
-    stats_map = {stat['movie__imdb_id']: stat for stat in review_stats}
-
-    # Check which movies are in the user's favorites
-    user_favorited_ids = set()
-    if request.user.is_authenticated:
-        user_favorited_ids = set(FavoriteMovie.objects.filter(
-            user=request.user,
-            movie_id__in=imdb_ids
-        ).values_list('movie_id', flat=True))
-
-    # Check which movies the current user has reviewed
-    user_reviewed_ids = set()
-    if request.user.is_authenticated:
-        user_reviewed_ids = set(Review.objects.filter(
-            user=request.user,
-            movie__imdb_id__in=imdb_ids
-        ).values_list('movie__imdb_id', flat=True))
-
-    # Add review stats and favorite status to each movie
-    for imdb_id, movie in unique_movies_dict.items():
-        stats = stats_map.get(imdb_id)
-        movie['average_rating'] = round(stats['average_rating'], 1) if stats else 0
-        movie['review_count'] = stats['review_count'] if stats else 0
-        movie['is_favorite'] = imdb_id in user_favorited_ids
-        movie['user_has_reviewed'] = imdb_id in user_reviewed_ids
-    
+            films.extend(film for film in data.get("Search", []) if film["imdbID"] not in seen)
+        if not data or (data.get("Response") == "False" and data.get("Error") != "Movie not found!"):
+            notice = "Showing matches from the house collection. Live search is unavailable."
+    elif genre:
+        films = [film for film in films if genre in film["Genre"].split(", ")]
+    elif top:
+        scores = Review.objects.exclude(movie=None).values("movie_id", "movie__title").annotate(
+            score=Avg("rating")).order_by("-score", "movie__title")
+        films = [{**CATALOG.get(row["movie_id"], {"imdbID": row["movie_id"],
+                  "Title": row["movie__title"]}), "score": row["score"]} for row in scores]
     return render(request, "movies/movie_list.html", {
-        "movies": list(unique_movies_dict.values()),
-        "genres": GENRES,
-        "current_genre": genre_filter or "",
-        "current_page": page
+        "movies": films, "genres": GENRES, "genre": genre, "query": query,
+        "top": top, "notice": notice, "featured": CATALOG["tt2543164"],
     })
 
 
 def movie_detail_html(request, movie_id):
     """Fetches and displays detailed information for a single movie."""
     # Fetch movie details from OMDB
-    movie_data = fetch_from_omdb({'i': movie_id, 'plot': 'full'})
+    movie_data = CATALOG.get(movie_id) or fetch_from_omdb({'i': movie_id, 'plot': 'full'})
     if not movie_data or movie_data.get('Response') == 'False':
-        return render(request, '404.html', {'message': f"Movie with ID '{movie_id}' not found."}, status=404)
+        return render(request, 'movies/unavailable.html', {'message': f"Movie with ID '{movie_id}' not found."}, status=404)
 
     # Find or create movie in local DB to associate reviews with
     movie, created = Movie.objects.get_or_create(
@@ -156,7 +86,12 @@ def movie_detail_html(request, movie_id):
         return render(request, 'movies/movie_detail.html', context)
 
     reviews = Review.objects.filter(movie=movie).order_by('-created_at')
-    return render(request, "movies/movie_detail.html", {"movie": movie_data, "reviews": reviews})
+    saved = request.user.is_authenticated and FavoriteMovie.objects.filter(
+        user=request.user, movie_id=movie_id).exists()
+    return render(request, "movies/movie_detail.html", {
+        "movie": movie_data, "reviews": reviews, "saved": saved,
+        "match": recommend(movie_data) if movie_id in CATALOG else None,
+    })
 
 
 @login_required
@@ -177,9 +112,16 @@ def toggle_favorite_view(request):
             # If the favorite already existed, delete it
             favorite.delete()
 
-    return redirect(request.META.get('HTTP_REFERER', 'movies-list-html'))
+    return redirect('movie-favorites')
 
 @login_required
 def favorite_list_view(request):
     favorites = FavoriteMovie.objects.filter(user=request.user)
-    return render(request, 'movies/favorites.html', {'favorites': favorites})
+    saved_ids = {item.movie_id for item in favorites}
+    match = None
+    for item in favorites:
+        if item.movie_id in CATALOG:
+            match = recommend(CATALOG[item.movie_id], exclude=saved_ids)
+            if match:
+                break
+    return render(request, "movies/favorites.html", {"favorites": favorites, "match": match})
